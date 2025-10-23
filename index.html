@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TOEIC - LQ.BAO</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;background:#f7f9fb}
+    body{max-width:1200px;margin:30px auto;padding:20px;background:#fff;border-radius:12px;
+         box-shadow:0 8px 30px rgba(0,0,0,0.08)}
+    h1{font-size:22px;margin:0 0 10px}
+    .top{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+    .left{flex:1;min-width:340px;border:2px dashed #d0d7df;border-radius:10px;padding:10px;transition:0.3s}
+    .left.dragover{background:#e9f3ff;border-color:#0b74ff}
+    .right{width:600px;flex-shrink:0}
+    .viewer{height:600px;background:white;border:2px solid #ccc;border-radius:10px;
+            display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+    .viewer .empty{color:#777;text-align:center;padding:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    button{padding:8px 12px;border-radius:8px;border:1px solid #d0d7df;background:white;cursor:pointer;transition:0.2s}
+    button.primary{background:#0b74ff;color:white;border-color:#0b74ff}
+    label.upload{display:inline-block;padding:8px 12px;border-radius:8px;border:1px dashed #c7d2da;background:white;cursor:pointer}
+    input[type=file]{display:none}
+    .list{margin-top:14px;background:white;padding:8px;border-radius:8px;border:1px solid #e6eef8;min-height:120px;max-height:420px;overflow:auto}
+    .file-row{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px dashed #f0f5fa}
+    .file-row:last-child{border-bottom:0}
+    .file-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .small{font-size:13px;color:#555}
+    .sliders{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:12px}
+    .sliders label{font-size:13px;color:#333}
+    .sliders input[type=range]{flex:1}
+    #flashcardSection{display:none;text-align:center}
+    #flashcardList{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px}
+    .card{width:200px;height:120px;perspective:1000px;cursor:pointer}
+    .card-inner{position:relative;width:100%;height:100%;transition:transform 0.6s;transform-style:preserve-3d}
+    .card.flipped .card-inner{transform:rotateY(180deg)}
+    .card-face{position:absolute;width:100%;height:100%;backface-visibility:hidden;border-radius:10px;
+               border:1px solid #ccc;display:flex;align-items:center;justify-content:center;font-size:18px;padding:10px;box-sizing:border-box}
+    .card-front{background:#0b74ff;color:white}
+    .card-back{background:#f5f5f5;transform:rotateY(180deg)}
+    .flash-inputs{display:flex;justify-content:center;gap:8px;margin-top:10px}
+    .flash-inputs input{padding:8px;border-radius:6px;border:1px solid #ccc}
+    #backBtn{margin-top:20px}
+    .flash-header{display:flex;justify-content:space-between;align-items:center}
+    .flash-header h2{margin:0}
+  </style>
+</head>
+<body>
+  <div id="mainSection">
+    <div class="flash-header">
+      <h1>TOEIC - LQ.BAO</h1>
+      <button id="flashBtn">📚 Luyện từ vựng</button>
+    </div>
+
+    <div class="top">
+      <div class="left" id="dropZone">
+        <label class="upload">➕ Chọn file âm thanh
+          <input id="fileInput" type="file" accept="audio/*" multiple>
+        </label>
+        <label class="upload">🖼️ Chọn ảnh (gán cho file)
+          <input id="imageInput" type="file" accept="image/*">
+        </label>
+
+        <div class="controls">
+          <button id="playRandomBtn" class="primary">▶ Phát ngẫu nhiên</button>
+          <button id="stopBtn">⏹️ Dừng</button>
+          <button id="nextBtn">⏭️ Chuyển file khác</button>
+          <button id="clearAllBtn">🧹 Xóa tất cả</button>
+        </div>
+
+        <div class="list" id="fileList"><div class="small">Kéo thả file âm thanh vào đây hoặc nhấn nút chọn ở trên.</div></div>
+      </div>
+
+      <div class="right">
+        <div class="sliders">
+          <label>🎚️ Tốc độ: <span id="speedValue">1.0×</span></label>
+          <input type="range" id="speedSlider" min="0.5" max="2.0" value="1.0" step="0.1">
+        </div>
+        <div class="sliders">
+          <label>🔊 Âm lượng: <span id="volumeValue">100%</span></label>
+          <input type="range" id="volumeSlider" min="0" max="1" value="1" step="0.01">
+        </div>
+
+        <div class="viewer" id="viewer"><div class="empty">Chưa có ảnh minh họa</div></div>
+        <div style="margin-top:8px" id="nowPlaying" class="small">(chưa phát)</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="flashcardSection">
+    <div class="flash-header">
+      <h2>📚 Flashcard - Luyện từ vựng</h2>
+      <button id="backBtn">⬅ Quay lại nghe TOEIC</button>
+    </div>
+    <div class="flash-inputs">
+      <input type="text" id="wordInput" placeholder="Từ tiếng Anh">
+      <input type="text" id="meaningInput" placeholder="Nghĩa tiếng Việt">
+      <button id="addWordBtn">➕ Thêm từ</button>
+    </div>
+    <div id="flashcardList"></div>
+  </div>
+
+  <audio id="player"></audio>
+
+  <script>
+    const fileInput=document.getElementById('fileInput');
+    const imageInput=document.getElementById('imageInput');
+    const fileList=document.getElementById('fileList');
+    const player=document.getElementById('player');
+    const playBtn=document.getElementById('playRandomBtn');
+    const stopBtn=document.getElementById('stopBtn');
+    const nextBtn=document.getElementById('nextBtn');
+    const viewer=document.getElementById('viewer');
+    const nowPlaying=document.getElementById('nowPlaying');
+    const speedSlider=document.getElementById('speedSlider');
+    const volumeSlider=document.getElementById('volumeSlider');
+    const speedValue=document.getElementById('speedValue');
+    const volumeValue=document.getElementById('volumeValue');
+    const dropZone=document.getElementById('dropZone');
+    const flashBtn=document.getElementById('flashBtn');
+    const mainSection=document.getElementById('mainSection');
+    const flashSection=document.getElementById('flashcardSection');
+    const backBtn=document.getElementById('backBtn');
+    const clearAllBtn=document.getElementById('clearAllBtn');
+
+    let files=[],current=-1,isPlaying=false,singleLoop=null;
+
+    dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
+    dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop',e=>{
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const dropped=[...e.dataTransfer.files].filter(f=>f.type.startsWith('audio/'));
+      for(const f of dropped){files.push({name:f.name,url:URL.createObjectURL(f)});}
+      updateList();
+    });
+
+    speedSlider.oninput=()=>{player.playbackRate=parseFloat(speedSlider.value);speedValue.textContent=speedSlider.value+'×';};
+    volumeSlider.oninput=()=>{player.volume=parseFloat(volumeSlider.value);volumeValue.textContent=Math.round(volumeSlider.value*100)+'%';};
+
+    function updateList(){
+      fileList.innerHTML='';
+      if(!files.length){fileList.innerHTML='<div class="small">Kéo thả file âm thanh vào đây hoặc nhấn nút chọn ở trên.</div>';return;}
+      files.forEach((f,i)=>{
+        const row=document.createElement('div');
+        row.className='file-row';
+        row.innerHTML='<div class="file-name">'+f.name+'</div>';
+
+        const play=document.createElement('button');play.textContent='▶ Phát';
+        play.onclick=()=>{singleLoop=null;player.loop=false;playFile(i)};
+
+        const loop=document.createElement('button');loop.textContent=singleLoop===i?'🔁 Đang lặp':'🔁 Phát liên tục';
+        loop.onclick=()=>{singleLoop=i;player.loop=true;playFile(i)};
+
+        const img=document.createElement('button');img.textContent=f.img?'🖼️ Đã gán':'🖼️ Chọn ảnh';
+        img.onclick=()=>{imageInput.onchange=e=>{const fi=e.target.files[0];if(!fi)return;f.img=URL.createObjectURL(fi);if(current===i)showImg(f.img);updateList();};imageInput.click();};
+
+        const del=document.createElement('button');del.textContent='🗑️ Xóa';
+        del.onclick=()=>{
+          if(!confirm(`Xóa file "${f.name}" khỏi danh sách?`))return;
+          const wasCurrent = (current===i);
+          files.splice(i,1);
+          if(wasCurrent){
+            player.pause();
+            player.currentTime=0;
+            isPlaying=false;
+            nowPlaying.textContent='(đã xóa)';
+            showImg(null);
+            current=-1;
+            singleLoop=null;
+            playBtn.textContent='▶ Phát ngẫu nhiên';
+          }
+          updateList();
+        };
+
+        row.append(play,loop,img,del);
+        fileList.append(row);
+      });
+    }
+
+    function showImg(url){viewer.innerHTML='';if(!url){viewer.innerHTML='<div class="empty">Chưa có ảnh minh họa</div>';return;}const im=document.createElement('img');im.src=url;viewer.append(im);}
+    function playFile(i){if(i<0||i>=files.length)return;current=i;player.src=files[i].url;player.play();isPlaying=true;nowPlaying.textContent=files[i].name;showImg(files[i].img);updateList();}
+    function pickRandomIndex(){return Math.floor(Math.random()*files.length);}
+
+    playBtn.onclick=()=>{
+      if(!isPlaying){
+        if(!files.length)return alert('Chưa có file.');
+        singleLoop=null;player.loop=false;
+        const r=pickRandomIndex();playFile(r);
+        playBtn.textContent='⏸️ Đang phát ngẫu nhiên';
+      }else{
+        player.pause();isPlaying=false;
+        playBtn.textContent='▶ Phát ngẫu nhiên';
+      }
+    };
+
+    nextBtn.onclick=()=>{
+      if(!files.length)return;singleLoop=null;player.loop=false;
+      let next=pickRandomIndex();if(files.length>1){while(next===current){next=pickRandomIndex();}}
+      playFile(next);
+    };
+
+    stopBtn.onclick=()=>{player.pause();player.currentTime=0;isPlaying=false;nowPlaying.textContent='(dừng)';playBtn.textContent='▶ Phát ngẫu nhiên';};
+
+    clearAllBtn.onclick=()=>{
+      if(!files.length)return;
+      if(!confirm('Xóa tất cả file khỏi danh sách?'))return;
+      files.length=0;
+      player.pause();
+      player.currentTime=0;
+      isPlaying=false;
+      current=-1;
+      singleLoop=null;
+      nowPlaying.textContent='(đã xóa)';
+      showImg(null);
+      updateList();
+      playBtn.textContent='▶ Phát ngẫu nhiên';
+    };
+
+    player.onended=()=>{
+      if(singleLoop!==null && singleLoop===current){
+        player.play();isPlaying=true;return;
+      }
+      isPlaying=false;
+      if(files.length>0){
+        let next=pickRandomIndex();if(files.length>1){while(next===current){next=pickRandomIndex();}}
+        playFile(next);
+      }
+    };
+
+    fileInput.onchange=e=>{for(const f of e.target.files){files.push({name:f.name,url:URL.createObjectURL(f)});}updateList();};
+
+    // --- Flashcard ---
+    const wordInput=document.getElementById('wordInput');
+    const meaningInput=document.getElementById('meaningInput');
+    const addWordBtn=document.getElementById('addWordBtn');
+    const flashList=document.getElementById('flashcardList');
+    let flashcards=JSON.parse(localStorage.getItem('flashcards')||'[]');
+
+    function saveFlashcards(){localStorage.setItem('flashcards',JSON.stringify(flashcards));}
+    function renderFlashcards(){
+      flashList.innerHTML='';
+      if(!flashcards.length){flashList.innerHTML='<p class="small">Chưa có từ nào, hãy thêm ở trên.</p>';return;}
+      flashcards.forEach((fc,idx)=>{
+        const card=document.createElement('div');card.className='card';
+        const inner=document.createElement('div');inner.className='card-inner';
+        const front=document.createElement('div');front.className='card-face card-front';front.textContent=fc.word;
+        const back=document.createElement('div');back.className='card-face card-back';back.textContent=fc.meaning;
+        inner.append(front,back);card.append(inner);
+        card.onclick=()=>card.classList.toggle('flipped');
+        card.oncontextmenu=e=>{e.preventDefault();if(confirm('Xóa từ này?')){flashcards.splice(idx,1);saveFlashcards();renderFlashcards();}};
+        flashList.append(card);
+      });
+    }
+    renderFlashcards();
+    addWordBtn.onclick=()=>{
+      const w=wordInput.value.trim(),m=meaningInput.value.trim();
+      if(!w||!m)return alert('Nhập đủ từ và nghĩa.');
+      flashcards.push({word:w,meaning:m});saveFlashcards();renderFlashcards();
+      wordInput.value=meaningInput.value='';
+    };
+
+    flashBtn.ondblclick=()=>{mainSection.style.display='none';flashSection.style.display='block';};
+    backBtn.onclick=()=>{flashSection.style.display='none';mainSection.style.display='block';};
+
+    // --- SPACE để tạm dừng/phát ---
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!files.length) return;
+        if (isPlaying) {
+          player.pause();
+          isPlaying = false;
+          playBtn.textContent = '▶ Phát ngẫu nhiên';
+        } else {
+          player.play();
+          isPlaying = true;
+          player.loop = (singleLoop !== null && singleLoop === current);
+          playBtn.textContent = '⏸️ Đang phát ngẫu nhiên';
+        }
+      }
+    });
+  </script>
+</body>
+</html>
